@@ -1,0 +1,32 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Create keystore
+        run: >
+          keytool -genkeypair -keystore $GITHUB_WORKSPACE/release.jks
+          -alias key -keyalg RSA -keysize 2048 -validity 10000
+          -storepass android123 -keypass android123 -dname "CN=AxonAi"
+      - name: Build release APK
+        run: gradle assembleRelease --no-daemon
+        env:
+          KS_FILE: ${{ github.workspace }}/release.jks
+          KS_PASS: android123
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-release
+          path: app/build/outputs/apk/release/*.apk
